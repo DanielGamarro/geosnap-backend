@@ -1,30 +1,26 @@
 package com.geosnap.geosnapbackend.controller;
 
-import com.geosnap.geosnapbackend.service.GeofencingService;
+import com.geosnap.geosnapbackend.dto.AttendanceRequest;
+import com.geosnap.geosnapbackend.entity.AttendanceType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AttendanceControllerValidationTests {
 
     private LocalValidatorFactoryBean validator;
-    private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
-        mockMvc = MockMvcBuilders
-                .standaloneSetup(new AttendanceController(new GeofencingService()))
-                .setValidator(validator)
-                .build();
     }
 
     @AfterEach
@@ -33,32 +29,34 @@ class AttendanceControllerValidationTests {
     }
 
     @Test
-    void validateAttendanceAcceptsValidCoordinates() throws Exception {
-        mockMvc.perform(post("/api/v1/attendance/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"latitude": 37.2831, "longitude": -5.9250}
-                                """))
-                .andExpect(status().isOk());
+    void attendanceRequestAcceptsValidCoordinatesAndRequiredFields() {
+        AttendanceRequest request = new AttendanceRequest(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "offline-request-1",
+                AttendanceType.CHECK_IN,
+                Instant.now(),
+                37.2831,
+                -5.9250,
+                4.5
+        );
+
+        assertTrue(validator.validate(request).isEmpty());
     }
 
     @Test
-    void validateAttendanceRejectsMissingCoordinates() throws Exception {
-        mockMvc.perform(post("/api/v1/attendance/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"latitude": 37.2831}
-                                """))
-                .andExpect(status().isBadRequest());
-    }
+    void attendanceRequestRejectsMissingFieldsAndCoordinatesOutsideValidRanges() {
+        AttendanceRequest request = new AttendanceRequest(
+                null,
+                null,
+                " ",
+                null,
+                null,
+                91.0,
+                -181.0,
+                -1.0
+        );
 
-    @Test
-    void validateAttendanceRejectsCoordinatesOutsideValidRanges() throws Exception {
-        mockMvc.perform(post("/api/v1/attendance/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"latitude": 91.0, "longitude": -5.9250}
-                                """))
-                .andExpect(status().isBadRequest());
+        assertFalse(validator.validate(request).isEmpty());
     }
 }

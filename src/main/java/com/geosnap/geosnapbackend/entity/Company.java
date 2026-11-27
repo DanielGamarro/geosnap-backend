@@ -22,6 +22,9 @@ public class Company {
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
+    @Column(name = "active", nullable = false)
+    private boolean active;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -30,6 +33,7 @@ public class Company {
 
     public Company(String name) {
         this.name = name;
+        this.active = true;
     }
 
     @PrePersist
@@ -49,5 +53,9 @@ public class Company {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isActive() {
+        return active;
     }
 }

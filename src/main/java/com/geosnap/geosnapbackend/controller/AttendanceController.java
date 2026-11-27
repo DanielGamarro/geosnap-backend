@@ -1,53 +1,36 @@
 package com.geosnap.geosnapbackend.controller;
 
 import com.geosnap.geosnapbackend.dto.AttendanceRequest;
-import com.geosnap.geosnapbackend.service.GeofencingService;
+import com.geosnap.geosnapbackend.dto.AttendanceResponse;
+import com.geosnap.geosnapbackend.entity.AttendanceStatus;
+import com.geosnap.geosnapbackend.service.AttendanceService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/attendance")
 public class AttendanceController {
 
-    // Mock target location (headquarters / site)
-    private static final double TARGET_LATITUDE = 37.2831;
-    private static final double TARGET_LONGITUDE = -5.9250;
-    private static final double ALLOWED_RADIUS_METERS = 50.0;
+    private final AttendanceService attendanceService;
 
-    private final GeofencingService geofencingService;
-
-    public AttendanceController(GeofencingService geofencingService) {
-        this.geofencingService = geofencingService;
+    public AttendanceController(AttendanceService attendanceService) {
+        this.attendanceService = attendanceService;
     }
 
-
-
-    @PostMapping("/validate")
-    public ResponseEntity<?> validateAttendance(@Valid @RequestBody AttendanceRequest request) {
-
-        double distance = geofencingService.calculateDistanceInMeters(
-                request.getLatitude(),
-                request.getLongitude(),
-                TARGET_LATITUDE,
-                TARGET_LONGITUDE
+    @PostMapping
+    public ResponseEntity<AttendanceResponse> recordAttendance(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody AttendanceRequest request) {
+        AttendanceResponse response = attendanceService.recordAttendance(
+                UUID.fromString(jwt.getSubject()),
+                request
         );
-
-        if (distance <= ALLOWED_RADIUS_METERS) {
-            return ResponseEntity.ok(Map.of(
-                    "status", "VALID",
-                    "message", "Attendance registered within allowed area.",
-                    "distanceMeters", Math.round(distance)
-            ));
-        } else {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "status", "REJECTED",
-                    "message", "Outside the authorized radius.",
-                    "distanceMeters", Math.round(distance),
-                    "allowedRadiusMeters", ALLOWED_RADIUS_METERS
-            ));
-        }
+        int httpStatus = response.status() == AttendanceStatus.VALID ? 201 : 422;
+        return ResponseEntity.status(httpStatus).body(response);
     }
 }

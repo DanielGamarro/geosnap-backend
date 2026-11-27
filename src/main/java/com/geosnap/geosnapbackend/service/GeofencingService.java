@@ -18,10 +18,10 @@ public class GeofencingService {
                 Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
                         Math.sin(dLon / 2) * Math.sin(dLon / 2);
 
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        double normalizedA = Math.min(1.0, Math.max(0.0, a));
+        double c = 2 * Math.atan2(Math.sqrt(normalizedA), Math.sqrt(1 - normalizedA));
 
         return EARTH_RADIUS_METERS * c;
     }
 }
-
 
