@@ -1,5 +1,6 @@
 package com.geosnap.geosnapbackend.controller;
 
+import com.geosnap.geosnapbackend.dto.AttendanceHistoryResponse;
 import com.geosnap.geosnapbackend.dto.AttendanceRequest;
 import com.geosnap.geosnapbackend.dto.AttendanceResponse;
 import com.geosnap.geosnapbackend.entity.AttendanceStatus;
@@ -43,5 +44,21 @@ public class AttendanceController {
         // HTTP 201 Created si está dentro del radio (VALID); HTTP 422 si se guardó como OUTSIDE_RADIUS.
         int httpStatus = response.status() == AttendanceStatus.VALID ? 201 : 422;
         return ResponseEntity.status(httpStatus).body(response);
+    }
+
+    // [CONSULTA DE FICHAJES - PASO 1] Endpoint: GET /api/v1/attendance?companyId=<uuid>&page=0&size=20
+    // Requiere cabecera Authorization: Bearer <token>. El userId se obtiene siempre del JWT verificado.
+    @GetMapping
+    public AttendanceHistoryResponse getAttendanceHistory(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam UUID companyId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return attendanceService.getAttendanceHistory(
+                UUID.fromString(jwt.getSubject()),
+                companyId,
+                page,
+                size
+        );
     }
 }

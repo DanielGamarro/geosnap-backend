@@ -1,5 +1,7 @@
 package com.geosnap.geosnapbackend.service;
 
+import com.geosnap.geosnapbackend.dto.AttendanceHistoryItem;
+import com.geosnap.geosnapbackend.dto.AttendanceHistoryResponse;
 import com.geosnap.geosnapbackend.dto.AttendanceRequest;
 import com.geosnap.geosnapbackend.dto.AttendanceResponse;
 import com.geosnap.geosnapbackend.entity.AttendanceRecord;
@@ -12,11 +14,14 @@ import com.geosnap.geosnapbackend.repository.CompanyMembershipRepository;
 import com.geosnap.geosnapbackend.repository.UserRepository;
 import com.geosnap.geosnapbackend.repository.WorkLocationRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -33,6 +38,9 @@ import java.util.UUID;
  */
 @Service
 public class AttendanceService {
+
+    // Límite máximo de elementos por página para evitar consultas demasiado grandes en GET /api/v1/attendance.
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
@@ -58,14 +66,7 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceResponse recordAttendance(UUID userId, AttendanceRequest request) {
-        User user = userRepository.findById(userId)
-                .filter(User::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User is inactive or unknown."));
-
-        if (companyRepository.findByIdAndActiveTrue(request.companyId()).isEmpty()
-                || !membershipRepository.hasActiveMembership(request.companyId(), userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No active membership for this company.");
-        }
+        User user = requireActiveUserAndMembership(userId, request.companyId());
 
         WorkLocation location = workLocationRepository
                 .findByIdAndCompanyIdAndActiveTrue(request.workLocationId(), request.companyId())
@@ -79,6 +80,57 @@ public class AttendanceService {
                         request.clientRequestId())
                 .map(existing -> existingOrConflict(existing, userId, request))
                 .orElseGet(() -> createRecord(user, location, request));
+    }
+
+    /**
+     * [CONSULTA DE FICHAJES - PASO 2] Devuelve el historial paginado de fichajes del empleado autenticado.
+     *
+     * Llamado por: AttendanceController (GET /api/v1/attendance).
+     * Usa @Transactional(readOnly = true) porque aquí solo leemos de PostgreSQL, no modificamos datos.
+     */
+    @Transactional(readOnly = true)
+    public AttendanceHistoryResponse getAttendanceHistory(UUID userId, UUID companyId, int page, int size) {
+        // 1. Validamos que los parámetros de paginación tengan sentido (si no -> HTTP 400 Bad Request).
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "page must be >= 0 and size must be between 1 and " + MAX_PAGE_SIZE + "."
+            );
+        }
+
+        // 2. Comprobamos que el usuario del JWT esté activo (401) y pertenezca activamente a la empresa (403).
+        requireActiveUserAndMembership(userId, companyId);
+
+        // 3. Consultamos PostgreSQL pidiendo la página solicitada ordenada del fichaje más reciente al más antiguo.
+        Page<AttendanceRecord> recordsPage = attendanceRecordRepository
+                .findByCompanyIdAndUserIdOrderByOccurredAtDesc(companyId, userId, PageRequest.of(page, size));
+
+        // 4. Convertimos cada entidad AttendanceRecord en un DTO AttendanceHistoryItem para la respuesta JSON.
+        List<AttendanceHistoryItem> items = recordsPage.getContent().stream()
+                .map(this::toHistoryItem)
+                .toList();
+
+        return new AttendanceHistoryResponse(
+                items,
+                recordsPage.getNumber(),
+                recordsPage.getSize(),
+                recordsPage.getTotalElements(),
+                recordsPage.getTotalPages()
+        );
+    }
+
+    // Regla compartida entre POST y GET: el usuario debe existir y estar activo (401),
+    // y la empresa + membresía del usuario en esa empresa deben estar activas (403).
+    private User requireActiveUserAndMembership(UUID userId, UUID companyId) {
+        User user = userRepository.findById(userId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User is inactive or unknown."));
+
+        if (companyRepository.findByIdAndActiveTrue(companyId).isEmpty()
+                || !membershipRepository.hasActiveMembership(companyId, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No active membership for this company.");
+        }
+        return user;
     }
 
     private AttendanceResponse existingOrConflict(
@@ -141,6 +193,18 @@ public class AttendanceService {
                 record.getId(),
                 record.getStatus(),
                 record.getDistanceMeters(),
+                record.getRecordedAt()
+        );
+    }
+
+    private AttendanceHistoryItem toHistoryItem(AttendanceRecord record) {
+        return new AttendanceHistoryItem(
+                record.getId(),
+                record.getWorkLocationId(),
+                record.getType(),
+                record.getStatus(),
+                record.getDistanceMeters(),
+                record.getOccurredAt(),
                 record.getRecordedAt()
         );
     }
