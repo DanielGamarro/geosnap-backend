@@ -8,6 +8,7 @@ import com.geosnap.geosnapbackend.entity.AttendanceRecord;
 import com.geosnap.geosnapbackend.entity.AttendanceStatus;
 import com.geosnap.geosnapbackend.entity.User;
 import com.geosnap.geosnapbackend.entity.WorkLocation;
+import com.geosnap.geosnapbackend.repository.AttendanceAuditEventRepository;
 import com.geosnap.geosnapbackend.repository.AttendanceRecordRepository;
 import com.geosnap.geosnapbackend.repository.CompanyRepository;
 import com.geosnap.geosnapbackend.repository.CompanyMembershipRepository;
@@ -47,6 +48,7 @@ public class AttendanceService {
     private final CompanyMembershipRepository membershipRepository;
     private final WorkLocationRepository workLocationRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
+    private final AttendanceAuditEventRepository auditEventRepository;
     private final GeofencingService geofencingService;
 
     public AttendanceService(
@@ -55,12 +57,14 @@ public class AttendanceService {
             CompanyMembershipRepository membershipRepository,
             WorkLocationRepository workLocationRepository,
             AttendanceRecordRepository attendanceRecordRepository,
+            AttendanceAuditEventRepository auditEventRepository,
             GeofencingService geofencingService) {
         this.userRepository = userRepository;
         this.companyRepository = companyRepository;
         this.membershipRepository = membershipRepository;
         this.workLocationRepository = workLocationRepository;
         this.attendanceRecordRepository = attendanceRecordRepository;
+        this.auditEventRepository = auditEventRepository;
         this.geofencingService = geofencingService;
     }
 
@@ -180,7 +184,11 @@ public class AttendanceService {
                 request.clientRequestId()
         );
         try {
-            return toResponse(attendanceRecordRepository.saveAndFlush(record));
+            AttendanceRecord saved = attendanceRecordRepository.saveAndFlush(record);
+            // Registramos las 3 trazas de auditoría dentro de la misma @Transactional:
+            // si algo fallara aquí, PostgreSQL deshace también el guardado del fichaje (rollback).
+            recordAuditEvents(saved, location.getRadiusMeters(), distance <= location.getRadiusMeters(), request);
+            return toResponse(saved);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -203,6 +211,38 @@ public class AttendanceService {
             return AttendanceStatus.INVALID_CAPTURE;
         }
         return distance <= radiusMeters ? AttendanceStatus.VALID : AttendanceStatus.OUTSIDE_RADIUS;
+    }
+
+    // Guarda una fila en attendance_audit_events por cada comprobación realizada al fichaje.
+    private void recordAuditEvents(
+            AttendanceRecord saved,
+            int radiusMeters,
+            boolean geofencePassed,
+            AttendanceRequest request) {
+        boolean mockLocationPassed = !Boolean.TRUE.equals(request.mockLocationDetected());
+        boolean realTimeCapturePassed = !Boolean.FALSE.equals(request.cameraCaptureValid());
+
+        auditEventRepository.recordEvent(
+                saved.getId(),
+                saved.getUserId(),
+                "GEOFENCE_CHECK",
+                geofencePassed,
+                "{\"distanceMeters\":" + saved.getDistanceMeters() + ",\"radiusMeters\":" + radiusMeters + "}"
+        );
+        auditEventRepository.recordEvent(
+                saved.getId(),
+                saved.getUserId(),
+                "MOCK_LOCATION_CHECK",
+                mockLocationPassed,
+                "{\"mockLocationDetected\":" + request.mockLocationDetected() + "}"
+        );
+        auditEventRepository.recordEvent(
+                saved.getId(),
+                saved.getUserId(),
+                "REAL_TIME_CAPTURE_CHECK",
+                realTimeCapturePassed,
+                "{\"cameraCaptureValid\":" + request.cameraCaptureValid() + "}"
+        );
     }
 
     private AttendanceResponse toResponse(AttendanceRecord record) {

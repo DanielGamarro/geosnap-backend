@@ -6,6 +6,7 @@ import com.geosnap.geosnapbackend.entity.AttendanceStatus;
 import com.geosnap.geosnapbackend.entity.AttendanceType;
 import com.geosnap.geosnapbackend.entity.Company;
 import com.geosnap.geosnapbackend.entity.User;
+import com.geosnap.geosnapbackend.repository.AttendanceAuditEventRepository;
 import com.geosnap.geosnapbackend.repository.AttendanceRecordRepository;
 import com.geosnap.geosnapbackend.repository.CompanyMembershipRepository;
 import com.geosnap.geosnapbackend.repository.CompanyRepository;
@@ -54,6 +55,7 @@ class AttendanceServiceHistoryTests {
                 membershipRepository,
                 workLocationRepository,
                 attendanceRecordRepository,
+                mock(AttendanceAuditEventRepository.class),
                 new GeofencingService()
         );
     }

@@ -8,6 +8,7 @@ import com.geosnap.geosnapbackend.entity.AttendanceType;
 import com.geosnap.geosnapbackend.entity.Company;
 import com.geosnap.geosnapbackend.entity.User;
 import com.geosnap.geosnapbackend.entity.WorkLocation;
+import com.geosnap.geosnapbackend.repository.AttendanceAuditEventRepository;
 import com.geosnap.geosnapbackend.repository.AttendanceRecordRepository;
 import com.geosnap.geosnapbackend.repository.CompanyMembershipRepository;
 import com.geosnap.geosnapbackend.repository.CompanyRepository;
@@ -22,7 +23,10 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -34,6 +38,7 @@ class AttendanceServiceAntiFraudTests {
     private UUID userId;
     private UUID companyId;
     private UUID locationId;
+    private AttendanceAuditEventRepository auditEventRepository;
     private AttendanceService attendanceService;
 
     @BeforeEach
@@ -47,6 +52,7 @@ class AttendanceServiceAntiFraudTests {
         CompanyMembershipRepository membershipRepository = mock(CompanyMembershipRepository.class);
         WorkLocationRepository workLocationRepository = mock(WorkLocationRepository.class);
         AttendanceRecordRepository attendanceRecordRepository = mock(AttendanceRecordRepository.class);
+        auditEventRepository = mock(AttendanceAuditEventRepository.class);
 
         User activeUser = mock(User.class);
         when(activeUser.getId()).thenReturn(userId);
@@ -75,6 +81,7 @@ class AttendanceServiceAntiFraudTests {
                 membershipRepository,
                 workLocationRepository,
                 attendanceRecordRepository,
+                auditEventRepository,
                 new GeofencingService()
         );
     }
@@ -98,6 +105,10 @@ class AttendanceServiceAntiFraudTests {
 
         assertEquals(AttendanceStatus.MOCK_LOCATION, response.status());
         assertEquals(0, response.distanceMeters());
+        // Comprueba que se registraron las 3 trazas de auditoría con passed=false en MOCK_LOCATION_CHECK.
+        verify(auditEventRepository).recordEvent(any(), eq(userId), eq("GEOFENCE_CHECK"), eq(true), anyString());
+        verify(auditEventRepository).recordEvent(any(), eq(userId), eq("MOCK_LOCATION_CHECK"), eq(false), anyString());
+        verify(auditEventRepository).recordEvent(any(), eq(userId), eq("REAL_TIME_CAPTURE_CHECK"), eq(true), anyString());
     }
 
     @Test
