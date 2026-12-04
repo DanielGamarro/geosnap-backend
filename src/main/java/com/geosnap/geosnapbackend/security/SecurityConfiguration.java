@@ -11,14 +11,24 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
+/**
+ * [ARRANQUE - PASO 3 / PORTERO DE TODAS LAS PETICIONES HTTP]
+ *
+ * Toda petición que llega del móvil pasa primero por aquí antes de tocar ningún Controller:
+ * - POST /api/v1/auth/login y /api/v1/health son públicos (permitAll).
+ * - Cualquier otra ruta (como POST /api/v1/attendance) exige un JWT válido en la cabecera Authorization: Bearer <token>.
+ * - No se guardan sesiones en memoria (STATELESS): cada petición protegida debe traer su propio JWT.
+ */
 @Configuration
 public class SecurityConfiguration {
 
+    // Bean usado por AuthService para comparar contraseñas contra el hash BCrypt guardado en PostgreSQL.
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    // Define la cadena de filtros de seguridad que inspecciona cada petición HTTP entrante.
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http

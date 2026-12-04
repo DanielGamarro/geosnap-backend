@@ -7,6 +7,12 @@ import jakarta.persistence.Table;
 
 import java.util.UUID;
 
+/**
+ * [ENTIDAD - TABLA users] Representa una fila de la tabla 'users' en PostgreSQL.
+ *
+ * Usada por: UserRepository (en AuthService para el login y en AttendanceService para comprobar que sigue activo).
+ * El constructor protected sin argumentos es obligatorio para que JPA/Hibernate reconstruya objetos al leer de BD.
+ */
 @Entity
 @Table(name = "users")
 public class User {

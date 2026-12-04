@@ -23,6 +23,12 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/**
+ * [LOGIN - PASO 2] Lógica de negocio de autenticación.
+ *
+ * Llamado por: AuthController.
+ * Usa: UserRepository (buscar usuario), PasswordEncoder (verificar BCrypt) y JwtEncoder (firmar el JWT).
+ */
 @Service
 public class AuthService {
 
@@ -60,9 +66,12 @@ public class AuthService {
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    // Transacción de solo lectura: aquí solo consultamos la tabla users, no modificamos datos.
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest request) {
+        // 1. Busca el usuario por email (ignorando mayúsculas/minúsculas).
         User user = userRepository.findByEmailIgnoreCase(request.email()).orElse(null);
+        // 2. Comprueba la contraseña con BCrypt (usa dummyPasswordHash si el usuario no existe para igualar tiempos).
         boolean withinBcryptByteLimit = request.password().getBytes(StandardCharsets.UTF_8).length <= 72;
         String passwordHash = user == null || !withinBcryptByteLimit
                 ? dummyPasswordHash
@@ -71,10 +80,12 @@ public class AuthService {
                 withinBcryptByteLimit ? request.password() : "invalid-password",
                 passwordHash
         );
+        // 3. Si no existe, está inactivo o la contraseña falla -> HTTP 401 Unauthorized.
         if (user == null || !user.isActive() || !passwordMatches) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
 
+        // 4. Genera y firma el JWT con el ID del usuario como 'subject' (duración: 15 minutos).
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(expiration);
         JwtClaimsSet claims = JwtClaimsSet.builder()

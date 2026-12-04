@@ -11,6 +11,13 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * [FICHAJE - DTO DE ENTRADA] Molde del JSON que envía el móvil a POST /api/v1/attendance.
+ *
+ * Validado automáticamente por @Valid en AttendanceController antes de llamar a AttendanceService.
+ * No incluye userId a propósito: la identidad del empleado siempre se obtiene del JWT verificado.
+ * clientRequestId sirve para idempotencia (evitar duplicados cuando el móvil reintenta sincronizar).
+ */
 public record AttendanceRequest(
         @NotNull UUID companyId,
         @NotNull UUID workLocationId,

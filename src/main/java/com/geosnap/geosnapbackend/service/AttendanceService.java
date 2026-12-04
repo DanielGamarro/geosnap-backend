@@ -19,6 +19,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
+/**
+ * [FICHAJE - PASO 2] Lógica de negocio principal para registrar un fichaje.
+ *
+ * Llamado por: AttendanceController.
+ * Orden de validaciones dentro de recordAttendance:
+ * 1. UserRepository -> verifica que el usuario del JWT exista y esté activo (si no, HTTP 401).
+ * 2. CompanyRepository + CompanyMembershipRepository -> verifica empresa y membresía activas (si no, HTTP 403).
+ * 3. WorkLocationRepository -> verifica que la ubicación exista, pertenezca a esa empresa y esté activa (si no, HTTP 404).
+ * 4. AttendanceRecordRepository -> idempotencia por (companyId, clientRequestId): devuelve el existente o HTTP 409 si cambian datos.
+ * 5. GeofencingService -> calcula la distancia Haversine en metros y decide VALID u OUTSIDE_RADIUS.
+ * 6. AttendanceRecordRepository -> guarda el registro en PostgreSQL y devuelve AttendanceResponse.
+ */
 @Service
 public class AttendanceService {
 

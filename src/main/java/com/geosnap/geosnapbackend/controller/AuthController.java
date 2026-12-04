@@ -9,16 +9,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * [LOGIN - PASO 1] Controlador REST que recibe las peticiones de inicio de sesión.
+ *
+ * Flujo: SecurityConfiguration (permitAll) -> AuthController -> AuthService -> UserRepository -> PostgreSQL.
+ * No contiene lógica de negocio: solo recibe el JSON convertido en LoginRequest, lo valida (@Valid)
+ * y delega el trabajo en AuthService.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private final AuthService authService;
 
+    // Inyección de dependencias: Spring entrega automáticamente el Bean de AuthService.
     public AuthController(AuthService authService) {
         this.authService = authService;
     }
 
+    // Endpoint: POST /api/v1/auth/login -> devuelve TokenResponse (HTTP 200) o HTTP 401 si falla.
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);

@@ -15,9 +15,19 @@ import javax.crypto.spec.SecretKeySpec;
 import java.time.Duration;
 import java.util.Base64;
 
+/**
+ * [ARRANQUE - PASO 2] Configuración de las claves y herramientas para tokens JWT.
+ *
+ * Se ejecuta al arrancar la app. Prepara:
+ * - SecretKey: valida que JWT_SECRET (en .env) sea Base64 válido de al menos 32 bytes; si no, la app no arranca.
+ * - JwtEncoder: lo usa AuthService para FIRMAR tokens nuevos al hacer login.
+ * - JwtDecoder: lo usa Spring Security para VERIFICAR tokens entrantes en rutas protegidas (como /api/v1/attendance).
+ * - Duration: duración del token (15 minutos según application.properties).
+ */
 @Configuration
 public class JwtConfiguration {
 
+    // Decodifica la clave secreta JWT_SECRET para firmar/verificar con HmacSHA256.
     @Bean
     SecretKey jwtSecretKey(@Value("${geosnap.security.jwt.secret}") String encodedSecret) {
         byte[] secret;

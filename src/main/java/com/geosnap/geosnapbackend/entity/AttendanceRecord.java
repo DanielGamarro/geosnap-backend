@@ -12,6 +12,12 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * [ENTIDAD - TABLA attendance_records] Representa un fichaje guardado en PostgreSQL (tanto VALID como OUTSIDE_RADIUS).
+ *
+ * Creada por: AttendanceService (mediante AttendanceRecord.create(...)) y persistida con AttendanceRecordRepository.
+ * clientRequestId + companyId tienen restricción UNIQUE en BD para garantizar idempotencia en reintentos del móvil.
+ */
 @Entity
 @Table(name = "attendance_records")
 public class AttendanceRecord {

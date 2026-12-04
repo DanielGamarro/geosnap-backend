@@ -5,6 +5,12 @@ import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
 
+/**
+ * [REPOSITORIO - TABLA company_memberships] Comprueba si un usuario pertenece activamente a una empresa.
+ *
+ * Llamado por: AttendanceService antes de permitir un fichaje (si devuelve false -> HTTP 403 Forbidden).
+ * Usa JdbcTemplate con SQL directo (SELECT EXISTS) porque solo necesita un booleano sin mapear una @Entity.
+ */
 @Repository
 public class CompanyMembershipRepository {
 

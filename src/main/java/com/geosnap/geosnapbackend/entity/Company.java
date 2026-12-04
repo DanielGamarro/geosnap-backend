@@ -11,6 +11,11 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * [ENTIDAD - TABLA companies] Representa una empresa registrada en PostgreSQL.
+ *
+ * Usada por: CompanyRepository (en AttendanceService para comprobar que la empresa existe y está activa).
+ */
 @Entity
 @Table(name = "companies")
 public class Company {

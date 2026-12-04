@@ -2,6 +2,13 @@ package com.geosnap.geosnapbackend.service;
 
 import org.springframework.stereotype.Service;
 
+/**
+ * [FICHAJE - PASO 3 (CÁLCULO GEOGRÁFICO)] Servicio de geofencing.
+ *
+ * Llamado por: AttendanceService al crear un fichaje.
+ * Calcula la distancia en metros entre las coordenadas del móvil y las de WorkLocation usando
+ * la fórmula de Haversine (distancia sobre la superficie curva de la Tierra).
+ */
 @Service
 public class GeofencingService {
 

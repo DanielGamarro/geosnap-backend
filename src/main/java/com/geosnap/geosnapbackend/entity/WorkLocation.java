@@ -7,6 +7,11 @@ import jakarta.persistence.Table;
 
 import java.util.UUID;
 
+/**
+ * [ENTIDAD - TABLA work_locations] Representa una sede o ubicación laboral con sus coordenadas y radio permitido.
+ *
+ * Usada por: WorkLocationRepository y AttendanceService para pasar latitud, longitud y radiusMeters a GeofencingService.
+ */
 @Entity
 @Table(name = "work_locations")
 public class WorkLocation {
