@@ -143,7 +143,9 @@ public class AttendanceService {
                 && existing.getLatitude() == request.latitude()
                 && existing.getLongitude() == request.longitude()
                 && existing.getOccurredAt().equals(request.occurredAt())
-                && java.util.Objects.equals(existing.getAccuracyMeters(), request.accuracyMeters());
+                && java.util.Objects.equals(existing.getAccuracyMeters(), request.accuracyMeters())
+                && java.util.Objects.equals(existing.getMockLocationDetected(), request.mockLocationDetected())
+                && java.util.Objects.equals(existing.getCameraCaptureValid(), request.cameraCaptureValid());
         if (!identicalRequest) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -161,9 +163,7 @@ public class AttendanceService {
                 location.getLongitude()
         );
         int roundedDistance = (int) Math.round(distance);
-        AttendanceStatus status = distance <= location.getRadiusMeters()
-                ? AttendanceStatus.VALID
-                : AttendanceStatus.OUTSIDE_RADIUS;
+        AttendanceStatus status = evaluateStatus(distance, location.getRadiusMeters(), request);
         AttendanceRecord record = AttendanceRecord.create(
                 request.companyId(),
                 user.getId(),
@@ -174,6 +174,8 @@ public class AttendanceService {
                 request.longitude(),
                 roundedDistance,
                 request.accuracyMeters(),
+                request.mockLocationDetected(),
+                request.cameraCaptureValid(),
                 request.occurredAt(),
                 request.clientRequestId()
         );
@@ -186,6 +188,21 @@ public class AttendanceService {
                     exception
             );
         }
+    }
+
+    // Orden de prioridad antifraude + geofence:
+    // 1. Si el móvil detectó ubicación simulada (mockLocationDetected == true) -> MOCK_LOCATION (HTTP 422).
+    // 2. Si falló la captura de cámara en tiempo real (cameraCaptureValid == false) -> INVALID_CAPTURE (HTTP 422).
+    // 3. Si la distancia supera el radio permitido -> OUTSIDE_RADIUS (HTTP 422).
+    // 4. Si pasa todo -> VALID (HTTP 201).
+    private AttendanceStatus evaluateStatus(double distance, int radiusMeters, AttendanceRequest request) {
+        if (Boolean.TRUE.equals(request.mockLocationDetected())) {
+            return AttendanceStatus.MOCK_LOCATION;
+        }
+        if (Boolean.FALSE.equals(request.cameraCaptureValid())) {
+            return AttendanceStatus.INVALID_CAPTURE;
+        }
+        return distance <= radiusMeters ? AttendanceStatus.VALID : AttendanceStatus.OUTSIDE_RADIUS;
     }
 
     private AttendanceResponse toResponse(AttendanceRecord record) {

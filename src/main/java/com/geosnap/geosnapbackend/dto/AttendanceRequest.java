@@ -17,6 +17,7 @@ import java.util.UUID;
  * Validado automáticamente por @Valid en AttendanceController antes de llamar a AttendanceService.
  * No incluye userId a propósito: la identidad del empleado siempre se obtiene del JWT verificado.
  * clientRequestId sirve para idempotencia (evitar duplicados cuando el móvil reintenta sincronizar).
+ * mockLocationDetected y cameraCaptureValid son opcionales (Boolean) y alimentan las reglas antifraude.
  */
 public record AttendanceRequest(
         @NotNull UUID companyId,
@@ -26,6 +27,8 @@ public record AttendanceRequest(
         @NotNull Instant occurredAt,
         @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
         @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
-        @PositiveOrZero Double accuracyMeters
+        @PositiveOrZero Double accuracyMeters,
+        Boolean mockLocationDetected,
+        Boolean cameraCaptureValid
 ) {
 }

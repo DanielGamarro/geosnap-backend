@@ -81,6 +81,8 @@ class AttendanceServiceHistoryTests {
                 -3.7038,
                 12,
                 5.0,
+                false,
+                true,
                 occurredAt,
                 "req-history-1"
         );

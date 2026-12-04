@@ -55,6 +55,13 @@ public class AttendanceRecord {
     @Column(name = "accuracy_meters")
     private Double accuracyMeters;
 
+    // Columnas antifraude (ya definidas en V2__create_geosnap_domain_schema.sql).
+    @Column(name = "mock_location_detected")
+    private Boolean mockLocationDetected;
+
+    @Column(name = "camera_capture_valid")
+    private Boolean cameraCaptureValid;
+
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
@@ -77,6 +84,8 @@ public class AttendanceRecord {
             double longitude,
             int distanceMeters,
             Double accuracyMeters,
+            Boolean mockLocationDetected,
+            Boolean cameraCaptureValid,
             Instant occurredAt,
             String clientRequestId) {
         AttendanceRecord record = new AttendanceRecord();
@@ -89,6 +98,8 @@ public class AttendanceRecord {
         record.longitude = longitude;
         record.distanceMeters = distanceMeters;
         record.accuracyMeters = accuracyMeters;
+        record.mockLocationDetected = mockLocationDetected;
+        record.cameraCaptureValid = cameraCaptureValid;
         record.occurredAt = occurredAt;
         record.recordedAt = Instant.now();
         record.clientRequestId = clientRequestId;
@@ -133,6 +144,14 @@ public class AttendanceRecord {
 
     public Double getAccuracyMeters() {
         return accuracyMeters;
+    }
+
+    public Boolean getMockLocationDetected() {
+        return mockLocationDetected;
+    }
+
+    public Boolean getCameraCaptureValid() {
+        return cameraCaptureValid;
     }
 
     public Instant getOccurredAt() {

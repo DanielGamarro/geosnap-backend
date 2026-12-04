@@ -38,7 +38,9 @@ class AttendanceControllerValidationTests {
                 Instant.now(),
                 37.2831,
                 -5.9250,
-                4.5
+                4.5,
+                false,
+                true
         );
 
         assertTrue(validator.validate(request).isEmpty());
@@ -54,7 +56,9 @@ class AttendanceControllerValidationTests {
                 null,
                 91.0,
                 -181.0,
-                -1.0
+                -1.0,
+                null,
+                null
         );
 
         assertFalse(validator.validate(request).isEmpty());
