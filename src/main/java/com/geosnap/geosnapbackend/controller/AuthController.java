@@ -3,6 +3,7 @@ package com.geosnap.geosnapbackend.controller;
 import com.geosnap.geosnapbackend.dto.LoginRequest;
 import com.geosnap.geosnapbackend.dto.TokenResponse;
 import com.geosnap.geosnapbackend.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,9 +28,11 @@ public class AuthController {
         this.authService = authService;
     }
 
-    // Endpoint: POST /api/v1/auth/login -> devuelve TokenResponse (HTTP 200) o HTTP 401 si falla.
+    // Endpoint: POST /api/v1/auth/login -> devuelve TokenResponse (HTTP 200), HTTP 401 si falla o HTTP 429 si hay demasiados intentos.
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public TokenResponse login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        return authService.login(request, httpRequest.getRemoteAddr());
     }
 }
