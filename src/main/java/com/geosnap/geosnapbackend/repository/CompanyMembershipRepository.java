@@ -55,6 +55,18 @@ public class CompanyMembershipRepository {
         return roles.stream().findFirst();
     }
 
+    // Crea una membresía activa asociando un usuario recién dado de alta con su empresa y rol.
+    public void createMembership(UUID companyId, UUID userId, String role) {
+        jdbcTemplate.update("""
+                INSERT INTO company_memberships (company_id, user_id, role)
+                VALUES (?, ?, ?)
+                """,
+                companyId,
+                userId,
+                role
+        );
+    }
+
     // Devuelve todas las ubicaciones laborales activas de las empresas activas donde el usuario tiene membresía activa.
     public List<WorkLocationSummary> findActiveWorkLocationsForUser(UUID userId) {
         return jdbcTemplate.query("""
