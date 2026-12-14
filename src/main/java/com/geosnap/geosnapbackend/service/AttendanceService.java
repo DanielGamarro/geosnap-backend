@@ -4,6 +4,8 @@ import com.geosnap.geosnapbackend.dto.AttendanceHistoryItem;
 import com.geosnap.geosnapbackend.dto.AttendanceHistoryResponse;
 import com.geosnap.geosnapbackend.dto.AttendanceRequest;
 import com.geosnap.geosnapbackend.dto.AttendanceResponse;
+import com.geosnap.geosnapbackend.dto.CompanyAttendanceItem;
+import com.geosnap.geosnapbackend.dto.CompanyAttendanceResponse;
 import com.geosnap.geosnapbackend.entity.AttendanceRecord;
 import com.geosnap.geosnapbackend.entity.AttendanceStatus;
 import com.geosnap.geosnapbackend.entity.User;
@@ -115,6 +117,57 @@ public class AttendanceService {
                 .toList();
 
         return new AttendanceHistoryResponse(
+                items,
+                recordsPage.getNumber(),
+                recordsPage.getSize(),
+                recordsPage.getTotalElements(),
+                recordsPage.getTotalPages()
+        );
+    }
+
+    /**
+     * [SUPERVISIÓN - PASO 2] Devuelve los fichajes paginados de toda una empresa (con filtro opcional por status).
+     *
+     * Llamado por: AdminAttendanceController (GET /api/v1/admin/companies/{companyId}/attendance).
+     * Seguridad multi-empresa: solo permite acceso a usuarios activos con rol SUPERVISOR, COMPANY_ADMIN
+     * o SYSTEM_ADMIN precisamente en ese companyId (un EMPLOYEE o un supervisor de otra empresa recibe HTTP 403).
+     */
+    @Transactional(readOnly = true)
+    public CompanyAttendanceResponse getCompanyAttendance(
+            UUID actorUserId,
+            UUID companyId,
+            AttendanceStatus status,
+            int page,
+            int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "page must be >= 0 and size must be between 1 and " + MAX_PAGE_SIZE + "."
+            );
+        }
+
+        userRepository.findById(actorUserId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User is inactive or unknown."));
+
+        if (companyRepository.findByIdAndActiveTrue(companyId).isEmpty()
+                || !membershipRepository.hasActiveSupervisorOrAdminRole(companyId, actorUserId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Supervisor or admin role for this company is required."
+            );
+        }
+
+        PageRequest pageable = PageRequest.of(page, size);
+        Page<AttendanceRecord> recordsPage = status == null
+                ? attendanceRecordRepository.findByCompanyIdOrderByOccurredAtDesc(companyId, pageable)
+                : attendanceRecordRepository.findByCompanyIdAndStatusOrderByOccurredAtDesc(companyId, status, pageable);
+
+        List<CompanyAttendanceItem> items = recordsPage.getContent().stream()
+                .map(this::toCompanyAttendanceItem)
+                .toList();
+
+        return new CompanyAttendanceResponse(
                 items,
                 recordsPage.getNumber(),
                 recordsPage.getSize(),
@@ -261,6 +314,21 @@ public class AttendanceService {
                 record.getType(),
                 record.getStatus(),
                 record.getDistanceMeters(),
+                record.getOccurredAt(),
+                record.getRecordedAt()
+        );
+    }
+
+    private CompanyAttendanceItem toCompanyAttendanceItem(AttendanceRecord record) {
+        return new CompanyAttendanceItem(
+                record.getId(),
+                record.getUserId(),
+                record.getWorkLocationId(),
+                record.getType(),
+                record.getStatus(),
+                record.getDistanceMeters(),
+                record.getMockLocationDetected(),
+                record.getCameraCaptureValid(),
                 record.getOccurredAt(),
                 record.getRecordedAt()
         );

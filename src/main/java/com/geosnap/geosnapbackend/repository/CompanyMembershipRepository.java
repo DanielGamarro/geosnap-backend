@@ -55,6 +55,21 @@ public class CompanyMembershipRepository {
         return roles.stream().findFirst();
     }
 
+    // Comprueba si el usuario tiene rol activo de SUPERVISOR, COMPANY_ADMIN o SYSTEM_ADMIN en esa empresa concreta.
+    public boolean hasActiveSupervisorOrAdminRole(UUID companyId, UUID userId) {
+        Boolean allowed = jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM company_memberships
+                    WHERE company_id = ?
+                      AND user_id = ?
+                      AND active = true
+                      AND role IN ('SUPERVISOR', 'COMPANY_ADMIN', 'SYSTEM_ADMIN')
+                )
+                """, Boolean.class, companyId, userId);
+        return Boolean.TRUE.equals(allowed);
+    }
+
     // Crea una membresía activa asociando un usuario recién dado de alta con su empresa y rol.
     public void createMembership(UUID companyId, UUID userId, String role) {
         jdbcTemplate.update("""
