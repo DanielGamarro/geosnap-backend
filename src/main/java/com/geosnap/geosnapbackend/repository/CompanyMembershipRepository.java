@@ -38,6 +38,23 @@ public class CompanyMembershipRepository {
         return Boolean.TRUE.equals(active);
     }
 
+    // Comprueba autorización por rol: devuelve el rol activo del usuario en esa empresa solo si es administrador.
+    public java.util.Optional<String> findActiveAdminRole(UUID companyId, UUID userId) {
+        List<String> roles = jdbcTemplate.query("""
+                SELECT role
+                FROM company_memberships
+                WHERE company_id = ?
+                  AND user_id = ?
+                  AND active = true
+                  AND role IN ('COMPANY_ADMIN', 'SYSTEM_ADMIN')
+                """,
+                (rs, rowNum) -> rs.getString("role"),
+                companyId,
+                userId
+        );
+        return roles.stream().findFirst();
+    }
+
     // Devuelve todas las ubicaciones laborales activas de las empresas activas donde el usuario tiene membresía activa.
     public List<WorkLocationSummary> findActiveWorkLocationsForUser(UUID userId) {
         return jdbcTemplate.query("""
@@ -71,4 +88,4 @@ public class CompanyMembershipRepository {
                 userId
         );
     }
-}            
+}
