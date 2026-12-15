@@ -1,0 +1,181 @@
+### =============================================================================
+### GeoSnap Attendance - Pruebas rápidas en local (perfil "dev")
+### Cómo usarlo en IntelliJ IDEA:
+###   1. Arranca Docker (docker compose up -d) y la app en modo "dev".
+###   2. Pulsa el botón verde ▶ al lado de cada petición, en orden (1 -> 14).
+###   3. Los tokens y los UUID (companyId, workLocationId) se guardan solos.
+### =============================================================================
+
+@baseUrl = http://localhost:8080
+
+### 1. Health check (público, no necesita token)
+GET {{baseUrl}}/api/v1/health
+
+### 2. Login como EMPLOYEE (guarda automáticamente employeeAccessToken y employeeRefreshToken)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "dev@geosnap.local",
+  "password": "Dev1234!"
+}
+
+> {%
+  if (response.status === 200) {
+    client.global.set("employeeAccessToken", response.body.accessToken);
+    client.global.set("employeeRefreshToken", response.body.refreshToken);
+  }
+%}
+
+### 3. Login como COMPANY_ADMIN (guarda automáticamente adminAccessToken y adminRefreshToken)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@geosnap.local",
+  "password": "Admin1234!"
+}
+
+> {%
+  if (response.status === 200) {
+    client.global.set("adminAccessToken", response.body.accessToken);
+    client.global.set("adminRefreshToken", response.body.refreshToken);
+  }
+%}
+
+### 4. Consultar oficinas asignadas al EMPLOYEE (guarda automáticamente companyId y workLocationId)
+GET {{baseUrl}}/api/v1/work-locations
+Authorization: Bearer {{employeeAccessToken}}
+
+> {%
+  if (response.status === 200 && response.body.length > 0) {
+    client.global.set("companyId", response.body[0].companyId);
+    client.global.set("workLocationId", response.body[0].workLocationId);
+  }
+%}
+
+### 5. Fichaje VÁLIDO dentro del radio (esperado: HTTP 201 Created, status = VALID)
+POST {{baseUrl}}/api/v1/attendance
+Authorization: Bearer {{employeeAccessToken}}
+Content-Type: application/json
+
+{
+  "companyId": "{{companyId}}",
+  "workLocationId": "{{workLocationId}}",
+  "clientRequestId": "http-valid-{{$uuid}}",
+  "type": "CHECK_IN",
+  "occurredAt": "{{$isoTimestamp}}",
+  "latitude": 40.4168,
+  "longitude": -3.7038,
+  "accuracyMeters": 8.0,
+  "mockLocationDetected": false,
+  "cameraCaptureValid": true
+}
+
+### 6. Fichaje FUERA DEL RADIO (esperado: HTTP 422, status = OUTSIDE_RADIUS, guardado para auditoría)
+POST {{baseUrl}}/api/v1/attendance
+Authorization: Bearer {{employeeAccessToken}}
+Content-Type: application/json
+
+{
+  "companyId": "{{companyId}}",
+  "workLocationId": "{{workLocationId}}",
+  "clientRequestId": "http-outside-{{$uuid}}",
+  "type": "CHECK_IN",
+  "occurredAt": "{{$isoTimestamp}}",
+  "latitude": 40.5000,
+  "longitude": -3.7038,
+  "accuracyMeters": 10.0,
+  "mockLocationDetected": false,
+  "cameraCaptureValid": true
+}
+
+### 7. Fichaje con MOCK LOCATION dentro del radio (esperado: HTTP 422, status = MOCK_LOCATION)
+POST {{baseUrl}}/api/v1/attendance
+Authorization: Bearer {{employeeAccessToken}}
+Content-Type: application/json
+
+{
+  "companyId": "{{companyId}}",
+  "workLocationId": "{{workLocationId}}",
+  "clientRequestId": "http-mock-{{$uuid}}",
+  "type": "CHECK_IN",
+  "occurredAt": "{{$isoTimestamp}}",
+  "latitude": 40.4168,
+  "longitude": -3.7038,
+  "accuracyMeters": 5.0,
+  "mockLocationDetected": true,
+  "cameraCaptureValid": true
+}
+
+### 8. Historial paginado del EMPLOYEE (esperado: HTTP 200 OK)
+GET {{baseUrl}}/api/v1/attendance?companyId={{companyId}}&page=0&size=20
+Authorization: Bearer {{employeeAccessToken}}
+
+### 9. Intento de crear oficina siendo EMPLOYEE (esperado: HTTP 403 Forbidden)
+POST {{baseUrl}}/api/v1/admin/companies/{{companyId}}/work-locations
+Authorization: Bearer {{employeeAccessToken}}
+Content-Type: application/json
+
+{
+  "name": "Oficina Sin Permiso",
+  "latitude": 40.4200,
+  "longitude": -3.7000,
+  "radiusMeters": 100
+}
+
+### 10. Crear nueva oficina siendo COMPANY_ADMIN (esperado: HTTP 201 Created)
+POST {{baseUrl}}/api/v1/admin/companies/{{companyId}}/work-locations
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "name": "Sede Demo HTTP",
+  "latitude": 40.4530,
+  "longitude": -3.6883,
+  "radiusMeters": 120
+}
+
+### 11. Dar de alta un empleado siendo COMPANY_ADMIN (esperado: HTTP 201 Created; si repites mismo email -> 409)
+POST {{baseUrl}}/api/v1/admin/companies/{{companyId}}/employees
+Authorization: Bearer {{adminAccessToken}}
+Content-Type: application/json
+
+{
+  "email": "empleado-{{$uuid}}@geosnap.local",
+  "password": "ClaveSegura123!",
+  "firstName": "Laura",
+  "lastName": "Pruebas",
+  "role": "EMPLOYEE"
+}
+
+### 12. Vista de supervisor/admin: todos los fichajes de la empresa (esperado: HTTP 200 OK)
+GET {{baseUrl}}/api/v1/admin/companies/{{companyId}}/attendance?page=0&size=20
+Authorization: Bearer {{adminAccessToken}}
+
+### 13. Vista de supervisor/admin: filtrando solo MOCK_LOCATION (esperado: HTTP 200 OK)
+GET {{baseUrl}}/api/v1/admin/companies/{{companyId}}/attendance?status=MOCK_LOCATION&page=0&size=20
+Authorization: Bearer {{adminAccessToken}}
+
+### 14. Renovar JWT con refreshToken (esperado: HTTP 200 OK y actualiza los tokens guardados)
+POST {{baseUrl}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{employeeRefreshToken}}"
+}
+
+> {%
+  if (response.status === 200) {
+    client.global.set("employeeAccessToken", response.body.accessToken);
+    client.global.set("employeeRefreshToken", response.body.refreshToken);
+  }
+%}
+
+### 15. Cerrar sesión (logout) revocando el refreshToken actual (esperado: HTTP 204 No Content)
+POST {{baseUrl}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{employeeRefreshToken}}"
+}
